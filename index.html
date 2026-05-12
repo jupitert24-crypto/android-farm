@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Android Farm</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080b10;--panel:#0d1117;--card:#111720;--card2:#161e2a;--border:#1e2d3d;--border2:#243447;--accent:#00d4ff;--accent2:#0096b3;--green:#00ff88;--red:#ff4466;--yellow:#ffcc00;--purple:#b06fff;--text:#d4e6f5;--text2:#5a7a99;--text3:#3a5066;--mono:'JetBrains Mono',monospace;--sans:'Syne',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans)}
+.app{display:grid;grid-template-columns:300px 1fr;height:100vh;overflow:hidden}
+
+/* LEFT */
+.left{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.logo{padding:16px 16px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.logo-text{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
+.logo-sub{font-size:10px;color:var(--text2);margin-top:1px}
+.stats-bar{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--border)}
+.stat{padding:8px;border-right:1px solid var(--border);text-align:center}
+.stat:last-child{border-right:none}
+.stat-val{font-family:var(--mono);font-size:16px;font-weight:700}
+.stat-lbl{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--text2)}
+.tabs{display:flex;border-bottom:1px solid var(--border)}
+.tab{flex:1;padding:8px 2px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;text-align:center;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;font-family:var(--mono);transition:all .15s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover:not(.active){color:var(--text)}
+.tab-content{display:none;flex:1;overflow-y:auto;flex-direction:column}
+.tab-content.active{display:flex}
+.sec-hdr{padding:8px 12px 4px;font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);font-family:var(--mono);display:flex;align-items:center;justify-content:space-between}
+
+/* Device rows */
+.device-row{padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:8px;transition:background .1s;position:relative}
+.device-row:hover{background:var(--card)}
+.device-row.active{background:var(--card2)}
+.device-row.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+.di{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.s-running{background:var(--green);box-shadow:0 0 5px var(--green)}
+.s-starting{background:var(--yellow);box-shadow:0 0 5px var(--yellow);animation:pulse 1s infinite}
+.s-stopped{background:var(--text3)}
+.s-error{background:var(--red)}
+.device-info{flex:1;min-width:0}
+.device-name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.badge{font-size:9px;padding:1px 5px;border-radius:3px;font-family:var(--mono)}
+.badge-proxy{background:rgba(176,111,255,.15);color:var(--purple);border:1px solid rgba(176,111,255,.3)}
+.badge-profile{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.2)}
+.device-meta{font-family:var(--mono);font-size:10px;color:var(--text2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.device-acts{display:flex;gap:3px;opacity:0;transition:opacity .15s;flex-shrink:0}
+.device-row:hover .device-acts,.device-row.active .device-acts{opacity:1}
+.bic{width:22px;height:22px;border-radius:4px;border:1px solid var(--border2);background:var(--card2);color:var(--text2);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s}
+.bic:hover{background:var(--border);color:var(--text)}
+.bic.g:hover{background:rgba(0,255,136,.15);border-color:var(--green);color:var(--green)}
+.bic.r:hover{background:rgba(255,68,102,.15);border-color:var(--red);color:var(--red)}
+
+/* APK tab */
+.upload-zone{margin:10px 12px;border:1px dashed var(--border2);border-radius:8px;padding:16px 10px;text-align:center;cursor:pointer;transition:all .15s}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(0,212,255,.04)}
+.upload-zone input{display:none}
+.apk-row{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.apk-info{flex:1;min-width:0}
+.apk-name{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apk-meta{font-size:10px;color:var(--text2);font-family:var(--mono)}
+
+/* RIGHT */
+.right{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.screen-area{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.placeholder{text-align:center;color:var(--text3)}
+.placeholder-icon{font-size:52px;margin-bottom:12px;opacity:.2}
+.placeholder-text{font-size:11px;font-family:var(--mono);line-height:1.8}
+
+.device-frame{display:none;flex-direction:column;height:100%;width:100%}
+.device-frame.visible{display:flex}
+.df-topbar{padding:8px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--panel);flex-shrink:0}
+.df-title{font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px}
+.df-btns{display:flex;gap:4px}
+.bsm{padding:4px 9px;border-radius:5px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:10px;font-family:var(--mono);cursor:pointer;transition:all .12s;display:flex;align-items:center;gap:3px}
+.bsm:hover{background:var(--card2)}
+.bsm.at{background:rgba(0,212,255,.12);border-color:var(--accent);color:var(--accent)}
+.bsm.danger:hover{background:rgba(255,68,102,.15);border-color:var(--red);color:var(--red)}
+.df-content{flex:1;display:flex;overflow:hidden}
+
+/* Screen pane */
+.screen-pane{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px;overflow:hidden}
+.screen-ctrls{display:flex;gap:5px}
+.screen-embed{width:100%;max-width:380px;border-radius:10px;overflow:hidden;border:1px solid var(--border2);background:#000;position:relative;flex:1;max-height:calc(100vh - 200px)}
+.screen-embed iframe{width:100%;height:100%;border:none;display:block;transition:opacity .3s}
+.screen-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000;gap:8px;color:var(--text2);font-size:11px;font-family:var(--mono)}
+.spinner{width:22px;height:22px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Side panel */
+.side-pane{width:272px;border-left:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.side-pane.hidden{display:none}
+.sp-section{padding:12px}
+.sp-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text2);font-family:var(--mono);margin-bottom:10px}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--card2);border-radius:6px;border:1px solid var(--border2);margin-bottom:12px}
+.toggle-lbl{font-size:12px;font-weight:600}
+.toggle-sub{font-size:10px;color:var(--text2);margin-top:1px;font-family:var(--mono)}
+.toggle{position:relative;width:34px;height:18px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.tslider{position:absolute;inset:0;background:var(--border2);border-radius:20px;cursor:pointer;transition:.2s}
+.tslider:before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:var(--text2);border-radius:50%;transition:.2s}
+.toggle input:checked+.tslider{background:var(--accent)}
+.toggle input:checked+.tslider:before{transform:translateX(16px);background:#000}
+.pf{margin-bottom:8px}
+.pl{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);font-family:var(--mono);margin-bottom:3px;display:block}
+.pi,.ps{width:100%;background:var(--card2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:5px 7px;font-size:11px;font-family:var(--mono);outline:none}
+.pi:focus,.ps:focus{border-color:var(--accent)}
+.p2col{display:grid;grid-template-columns:1fr 70px;gap:5px}
+.pstatus{padding:8px 10px;border-radius:5px;font-size:10px;font-family:var(--mono);margin-top:6px}
+.pok{background:rgba(0,255,136,.1);border:1px solid rgba(0,255,136,.2);color:var(--green)}
+.pfail{background:rgba(255,68,102,.1);border:1px solid rgba(255,68,102,.2);color:var(--red)}
+.pinfo{background:var(--card2);border:1px solid var(--border2);color:var(--text2)}
+.bblock{width:100%;padding:7px;border-radius:5px;border:none;background:var(--accent);color:#000;font-size:10px;font-weight:800;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;margin-bottom:5px;transition:all .12s}
+.bblock:hover{background:var(--accent2)}
+.bblock.ghost{background:var(--card2);color:var(--text);border:1px solid var(--border2)}
+.bblock.ghost:hover{background:var(--card)}
+
+/* Bottom bars */
+.install-bar{border-top:1px solid var(--border);background:var(--panel);padding:6px 12px;display:flex;gap:5px;align-items:center;flex-shrink:0}
+.isel{flex:1;background:var(--card2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:4px 7px;font-size:11px;font-family:var(--mono);outline:none}
+.console-out{font-family:var(--mono);font-size:10px;padding:3px 12px;color:var(--green);background:var(--panel);max-height:56px;overflow-y:auto;display:none;flex-shrink:0}
+.console-out.visible{display:block}
+.console-strip{border-top:1px solid var(--border);background:var(--panel);padding:5px 12px;display:flex;gap:5px;align-items:center;flex-shrink:0}
+.cpfx{font-family:var(--mono);font-size:11px;color:var(--accent);flex-shrink:0}
+.cinput{flex:1;background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:11px;outline:none}
+.cbtn{padding:3px 7px;border-radius:4px;border:1px solid var(--border2);background:var(--card2);color:var(--text2);font-size:10px;font-family:var(--mono);cursor:pointer}
+.cbtn:hover{color:var(--text)}
+
+/* ── MODALS ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
+.modal-bg.hidden{display:none}
+.modal{background:var(--panel);border:1px solid var(--border2);border-radius:12px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;display:flex;flex-direction:column}
+.modal.wide{max-width:700px}
+.modal-hdr{padding:18px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel);z-index:1}
+.modal-title{font-size:16px;font-weight:800}
+.modal-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.mclose{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;line-height:1;padding:2px}
+.mclose:hover{color:var(--text)}
+.modal-body{padding:18px 20px;flex:1}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--panel)}
+
+/* Form fields */
+.mf{margin-bottom:14px}
+.mfl{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);font-family:var(--mono);margin-bottom:5px}
+.mfl span{color:var(--text3);font-size:9px;letter-spacing:.04em;text-transform:none;margin-left:4px}
+.mfi,.mfs{width:100%;background:var(--card2);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:7px 10px;font-size:13px;font-family:var(--mono);outline:none}
+.mfi:focus,.mfs:focus{border-color:var(--accent)}
+.mfrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mfrow3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.mf-full{grid-column:1/-1}
+
+/* Profile cards in modal */
+.profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.profile-card{background:var(--card2);border:1px solid var(--border2);border-radius:7px;padding:10px;cursor:pointer;transition:all .15s;position:relative}
+.profile-card:hover{border-color:var(--accent);background:var(--card)}
+.profile-card.selected{border-color:var(--accent);background:rgba(0,212,255,.08)}
+.profile-card.selected::after{content:'✓';position:absolute;top:6px;right:8px;color:var(--accent);font-size:12px;font-weight:700}
+.pc-brand{font-size:10px;color:var(--text2);font-family:var(--mono)}
+.pc-model{font-size:12px;font-weight:700;margin-top:2px}
+.pc-detail{font-size:10px;color:var(--text2);font-family:var(--mono);margin-top:2px}
+
+/* Section tabs in modal */
+.mtabs{display:flex;gap:2px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:0}
+.mtab{padding:6px 14px;font-size:11px;font-family:var(--mono);font-weight:600;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;transition:all .15s}
+.mtab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.msection{display:none}
+.msection.active{display:block}
+
+/* Proxy type buttons */
+.proxy-type-row{display:flex;gap:6px;margin-bottom:10px}
+.ptbtn{flex:1;padding:6px 4px;border-radius:5px;border:1px solid var(--border2);background:var(--card2);color:var(--text2);font-size:11px;font-family:var(--mono);cursor:pointer;text-align:center;transition:all .12s}
+.ptbtn.selected{border-color:var(--accent);background:rgba(0,212,255,.1);color:var(--accent)}
+
+/* Info row in modal */
+.info-row{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:var(--card2);border-radius:6px;margin-bottom:6px}
+.ir-lbl{font-size:10px;color:var(--text2);font-family:var(--mono)}
+.ir-val{font-size:11px;font-family:var(--mono);font-weight:600}
+.ir-val.accent{color:var(--accent)}
+.iregen{font-size:11px;padding:2px 7px;border-radius:4px;border:1px solid var(--border2);background:var(--card);color:var(--text2);cursor:pointer;font-family:var(--mono)}
+.iregen:hover{color:var(--text)}
+
+/* Toasts */
+.toasts{position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column;gap:5px;z-index:999}
+.toast{padding:8px 14px;border-radius:6px;font-size:11px;font-family:var(--mono);animation:toastIn .2s ease;max-width:280px}
+.tok{background:rgba(0,255,136,.12);border:1px solid rgba(0,255,136,.25);color:var(--green)}
+.terr{background:rgba(255,68,102,.12);border:1px solid rgba(255,68,102,.25);color:var(--red)}
+.tinfo{background:var(--card2);border:1px solid var(--border2);color:var(--text)}
+@keyframes toastIn{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══ LEFT ══ -->
+<div class="left">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div><div class="logo-text">Android Farm</div><div class="logo-sub" id="healthLabel">connecting…</div></div>
+  </div>
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-val" id="s-total">—</div><div class="stat-lbl">Total</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--green)" id="s-run">—</div><div class="stat-lbl">Running</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--text2)" id="s-stop">—</div><div class="stat-lbl">Stopped</div></div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('devices')">Devices</div>
+    <div class="tab" onclick="switchTab('apk')">APKs</div>
+    <div class="tab" onclick="switchTab('new')">+ New</div>
+  </div>
+
+  <!-- Devices tab -->
+  <div class="tab-content active" id="tc-devices">
+    <div class="sec-hdr"><span>Device List</span><span id="devCount" style="color:var(--text3);font-size:10px"></span></div>
+    <div id="deviceList" style="flex:1"><div style="padding:20px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:11px">Loading…</div></div>
+  </div>
+
+  <!-- APK tab -->
+  <div class="tab-content" id="tc-apk">
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('apkInput').click()">
+      <input type="file" id="apkInput" accept=".apk" onchange="uploadAPK(this.files[0])">
+      <div style="font-size:20px;margin-bottom:5px">📦</div>
+      <div style="font-size:11px;color:var(--text2);font-family:var(--mono)">Drop .apk or click</div>
+    </div>
+    <div class="sec-hdr"><span>Library</span><span id="apkCount" style="color:var(--text3);font-size:10px"></span></div>
+    <div id="apkList" style="flex:1"><div style="padding:14px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:11px">No APKs yet</div></div>
+  </div>
+
+  <!-- New tab — just buttons to open modals -->
+  <div class="tab-content" id="tc-new" style="overflow-y:auto;padding:16px;gap:10px">
+    <button class="bblock" style="font-size:12px;padding:14px" onclick="openCreateModal()">📱 Create Device</button>
+    <button class="bblock ghost" style="font-size:12px;padding:14px" onclick="openAddProfileModal()">🧩 Add Device Profile</button>
+    <div style="padding:10px 0;border-top:1px solid var(--border);margin-top:6px">
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);line-height:1.8">
+        <b style="color:var(--text2)">Device Profile</b> — stores manufacturer, model, fingerprint props injected into Redroid at start.<br><br>
+        <b style="color:var(--text2)">Create Device</b> — pick a profile, set specs, assign proxy.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RIGHT ══ -->
+<div class="right">
+  <div class="screen-area" id="screenPlaceholder">
+    <div class="placeholder">
+      <div class="placeholder-icon">📱</div>
+      <div class="placeholder-text">Select a running device<br>to view its screen</div>
+    </div>
+  </div>
+  <div class="device-frame" id="deviceFrame">
+    <div class="df-topbar">
+      <div class="df-title">
+        <span id="df-dot" class="di s-running"></span>
+        <span id="df-name"></span>
+        <span id="df-pbadge" class="badge badge-proxy" style="display:none">PROXY</span>
+      </div>
+      <div class="df-btns">
+        <button class="bsm at" id="btn-tab-screen" onclick="switchDfTab('screen')">📺 Screen</button>
+        <button class="bsm" id="btn-tab-proxy" onclick="switchDfTab('proxy')">🌐 Proxy</button>
+        <button class="bsm danger" onclick="stopCurrentDevice()">⏹ Stop</button>
+        <button class="bsm" onclick="closeScreen()">✕</button>
+      </div>
+    </div>
+    <div class="df-content">
+      <!-- Screen -->
+      <div class="screen-pane" id="pane-screen">
+        <div class="screen-ctrls">
+          <button class="bsm" onclick="sendKey('KEYCODE_HOME')">⌂ Home</button>
+          <button class="bsm" onclick="sendKey('KEYCODE_BACK')">◀ Back</button>
+          <button class="bsm" onclick="sendKey('KEYCODE_APP_SWITCH')">⬛ Apps</button>
+        </div>
+        <div class="screen-embed">
+          <div class="screen-loading" id="screenLoading"><div class="spinner"></div><div>Connecting…</div></div>
+          <iframe id="screenIframe" src="about:blank" onload="onIframeLoad()" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
+      </div>
+      <!-- Proxy side -->
+      <div class="side-pane hidden" id="pane-proxy">
+        <div class="sp-section">
+          <div class="sp-title">🌐 Proxy — sing-box TUN</div>
+          <div class="toggle-row">
+            <div><div class="toggle-lbl">Enable Proxy</div><div class="toggle-sub" id="p-toggle-sub">Disabled</div></div>
+            <label class="toggle"><input type="checkbox" id="p-enabled" onchange="onProxyToggle()"><span class="tslider"></span></label>
+          </div>
+          <div id="p-fields">
+            <div class="pf">
+              <label class="pl">Type</label>
+              <div class="proxy-type-row">
+                <div class="ptbtn selected" onclick="selPType(this,'socks5')">SOCKS5</div>
+                <div class="ptbtn" onclick="selPType(this,'http')">HTTP</div>
+                <div class="ptbtn" onclick="selPType(this,'vmess')">VMess</div>
+                <div class="ptbtn" onclick="selPType(this,'trojan')">Trojan</div>
+              </div>
+              <input type="hidden" id="p-type" value="socks5">
+            </div>
+            <div class="pf">
+              <label class="pl">Host : Port</label>
+              <div class="p2col">
+                <input class="pi" id="p-host" placeholder="proxy.example.com">
+                <input class="pi" id="p-port" type="number" placeholder="1080">
+              </div>
+            </div>
+            <div class="pf"><label class="pl">Username (optional)</label><input class="pi" id="p-user" placeholder=""></div>
+            <div class="pf"><label class="pl">Password (optional)</label><input class="pi" id="p-pass" type="password" placeholder=""></div>
+          </div>
+          <button class="bblock" onclick="saveProxy()">💾 Save &amp; Apply</button>
+          <button class="bblock ghost" onclick="testProxy()">🔌 Test Connection</button>
+          <div id="pstatus" class="pstatus pinfo" style="display:none"></div>
+        </div>
+        <div class="sp-section" style="border-top:1px solid var(--border)">
+          <div class="sp-title">ℹ️ How it works</div>
+          <div style="font-size:10px;color:var(--text2);font-family:var(--mono);line-height:1.7">sing-box TUN sidecar shares Android network namespace. TCP + UDP + DNS all routed through proxy. Timezone &amp; locale auto-synced from proxy geo.</div>
+        </div>
+      </div>
+    </div>
+    <div class="install-bar">
+      <span style="font-size:10px;color:var(--text2);font-family:var(--mono);flex-shrink:0">Install APK:</span>
+      <select class="isel" id="installSel"><option value="">— select —</option></select>
+      <button class="bsm" onclick="installOnCurrent()">⬇</button>
+    </div>
+    <div class="console-out" id="consoleOut"></div>
+    <div class="console-strip">
+      <span class="cpfx">adb$</span>
+      <input class="cinput" id="cinput" placeholder="shell getprop ro.product.model" onkeydown="if(event.key==='Enter')runADB()">
+      <button class="cbtn" onclick="runADB()">Run</button>
+      <button class="cbtn" onclick="clearCon()">Clear</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ CREATE DEVICE MODAL ══ -->
+<div class="modal-bg hidden" id="createModal">
+<div class="modal wide">
+  <div class="modal-hdr">
+    <div><div class="modal-title">📱 Create Device</div><div class="modal-sub">Configure specs, profile and proxy</div></div>
+    <button class="mclose" onclick="closeModal('createModal')">×</button>
+  </div>
+  <div class="modal-body">
+    <div class="mtabs">
+      <div class="mtab active" onclick="switchMTab('basic')">Basic</div>
+      <div class="mtab" onclick="switchMTab('profile')">Profile</div>
+      <div class="mtab" onclick="switchMTab('identity')">Identity</div>
+      <div class="mtab" onclick="switchMTab('cproxy')">Proxy</div>
+    </div>
+
+    <!-- BASIC -->
+    <div class="msection active" id="ms-basic">
+      <div class="mf">
+        <label class="mfl">Device Name <span>*required</span></label>
+        <input class="mfi" id="c-name" placeholder="device-01" maxlength="40">
+      </div>
+      <div class="mfrow">
+        <div class="mf">
+          <label class="mfl">Resolution</label>
+          <select class="mfs" id="c-res">
+            <option value="720x1280x320">720×1280 HD</option>
+            <option value="1080x1920x420">1080×1920 FHD</option>
+            <option value="540x960x240">540×960 qHD</option>
+            <option value="1080x2400x440">1080×2400 FHD+</option>
+          </select>
+        </div>
+        <div class="mf">
+          <label class="mfl">FPS</label>
+          <select class="mfs" id="c-fps">
+            <option value="15">15 fps</option>
+            <option value="30" selected>30 fps</option>
+            <option value="60">60 fps</option>
+          </select>
+        </div>
+      </div>
+      <div class="mfrow">
+        <div class="mf">
+          <label class="mfl">RAM</label>
+          <select class="mfs" id="c-ram">
+            <option value="1024">1 GB</option>
+            <option value="2048" selected>2 GB</option>
+            <option value="3072">3 GB</option>
+            <option value="4096">4 GB</option>
+          </select>
+        </div>
+        <div class="mf">
+          <label class="mfl">CPU Cores</label>
+          <select class="mfs" id="c-cpu">
+            <option value="1">1 core</option>
+            <option value="2" selected>2 cores</option>
+            <option value="4">4 cores</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+        <input type="checkbox" id="c-autostart" checked>
+        <label style="font-size:12px;color:var(--text2);cursor:pointer" for="c-autostart">Auto-start after create</label>
+      </div>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="msection" id="ms-profile">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:12px;font-family:var(--mono)">Select a device profile to spoof manufacturer/model props in Redroid. Optional.</div>
+      <div class="profile-grid" id="profileGrid"><div style="color:var(--text3);font-family:var(--mono);font-size:11px">Loading profiles…</div></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:4px">
+        <button class="bsm" onclick="closeModal('createModal');openAddProfileModal()">＋ Add custom profile</button>
+      </div>
+    </div>
+
+    <!-- IDENTITY -->
+    <div class="msection" id="ms-identity">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:12px;font-family:var(--mono)">Stable identity values — auto-generated if blank. Persisted in DB so they survive restarts.</div>
+      <div class="info-row">
+        <div><div class="ir-lbl">Android ID</div><input class="mfi" id="c-aid" placeholder="auto-generate" style="margin-top:4px;font-size:12px"></div>
+      </div>
+      <div class="info-row" style="margin-top:8px">
+        <div style="flex:1"><div class="ir-lbl">IMEI</div><input class="mfi" id="c-imei" placeholder="auto-generate" style="margin-top:4px;font-size:12px"></div>
+        <button class="iregen" onclick="genImei()" style="margin-left:8px;align-self:flex-end;margin-bottom:0">Random</button>
+      </div>
+      <div class="info-row" style="margin-top:8px">
+        <div><div class="ir-lbl">MAC Address</div><input class="mfi" id="c-mac" placeholder="auto-generate" style="margin-top:4px;font-size:12px"></div>
+      </div>
+      <div class="mfrow" style="margin-top:10px">
+        <div class="mf"><label class="mfl">Locale</label><input class="mfi" id="c-locale" value="en_US" placeholder="en_US"></div>
+        <div class="mf"><label class="mfl">Timezone</label><input class="mfi" id="c-tz" value="UTC" placeholder="UTC"></div>
+      </div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:8px">Locale &amp; timezone auto-sync from proxy geo when proxy is enabled.</div>
+    </div>
+
+    <!-- PROXY -->
+    <div class="msection" id="ms-cproxy">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:12px;font-family:var(--mono)">Optional proxy via sing-box TUN sidecar. TCP+UDP+DNS all routed through proxy.</div>
+      <div class="toggle-row" style="margin-bottom:14px">
+        <div><div class="toggle-lbl">Enable Proxy</div><div class="toggle-sub">Routes all Android traffic</div></div>
+        <label class="toggle"><input type="checkbox" id="cp-enabled"><span class="tslider"></span></label>
+      </div>
+      <div class="pf">
+        <label class="pl">Type</label>
+        <div class="proxy-type-row">
+          <div class="ptbtn selected" onclick="selCPType(this,'socks5')">SOCKS5</div>
+          <div class="ptbtn" onclick="selCPType(this,'http')">HTTP</div>
+          <div class="ptbtn" onclick="selCPType(this,'vmess')">VMess</div>
+          <div class="ptbtn" onclick="selCPType(this,'trojan')">Trojan</div>
+        </div>
+        <input type="hidden" id="cp-type" value="socks5">
+      </div>
+      <div class="p2col mf"><input class="pi" id="cp-host" placeholder="proxy host"><input class="pi" id="cp-port" type="number" placeholder="port"></div>
+      <div class="pf"><label class="pl">Username (optional)</label><input class="pi" id="cp-user" placeholder=""></div>
+      <div class="pf"><label class="pl">Password (optional)</label><input class="pi" id="cp-pass" type="password"></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="bsm" onclick="closeModal('createModal')">Cancel</button>
+    <button class="bblock" style="width:auto;padding:7px 24px;margin:0" onclick="createDevice()">Create Device</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ ADD PROFILE MODAL ══ -->
+<div class="modal-bg hidden" id="profileModal">
+<div class="modal">
+  <div class="modal-hdr">
+    <div><div class="modal-title">🧩 Add Device Profile</div><div class="modal-sub">Custom manufacturer/model props for Redroid</div></div>
+    <button class="mclose" onclick="closeModal('profileModal')">×</button>
+  </div>
+  <div class="modal-body">
+    <div style="font-size:11px;color:var(--text2);font-family:var(--mono);margin-bottom:14px;padding:10px;background:var(--card2);border-radius:6px;border:1px solid var(--border2);line-height:1.7">
+      These props are passed as Redroid command args: <span style="color:var(--accent)">ro.product.manufacturer=…</span> etc.<br>
+      Build fingerprint format: <span style="color:var(--accent)">brand/product:version/build_id/keys:type/tags</span>
+    </div>
+    <div class="mf"><label class="mfl">Profile Name <span>*</span></label><input class="mfi" id="pp-name" placeholder="Samsung Galaxy S22"></div>
+    <div class="mfrow">
+      <div class="mf"><label class="mfl">Manufacturer</label><input class="mfi" id="pp-mfr" placeholder="Samsung"></div>
+      <div class="mf"><label class="mfl">Brand</label><input class="mfi" id="pp-brand" placeholder="samsung"></div>
+    </div>
+    <div class="mfrow">
+      <div class="mf"><label class="mfl">Model</label><input class="mfi" id="pp-model" placeholder="SM-S901B"></div>
+      <div class="mf"><label class="mfl">Device (codename)</label><input class="mfi" id="pp-device" placeholder="b0q"></div>
+    </div>
+    <div class="mfrow">
+      <div class="mf"><label class="mfl">Product</label><input class="mfi" id="pp-product" placeholder="b0qxx"></div>
+      <div class="mf"><label class="mfl">Hardware</label><input class="mfi" id="pp-hw" placeholder="qcom"></div>
+    </div>
+    <div class="mfrow">
+      <div class="mf"><label class="mfl">Android Version <span>e.g. 12</span></label><input class="mfi" id="pp-release" placeholder="12" value="12"></div>
+      <div class="mf"><label class="mfl">SDK Level <span>e.g. 31</span></label><input class="mfi" id="pp-sdk" placeholder="31" value="31"></div>
+    </div>
+    <div class="mf"><label class="mfl">Build ID <span>e.g. SP1A.210812.016</span></label><input class="mfi" id="pp-bid" placeholder="SP1A.210812.016"></div>
+    <div class="mf"><label class="mfl">Build Fingerprint <span>optional but recommended</span></label><input class="mfi" id="pp-fp" placeholder="samsung/b0qxx/b0q:12/SP1A.210812.016/S901BXXU2AVB5:user/release-keys"></div>
+    <div class="mf">
+      <label class="mfl">Extra Props <span>one per line: key=value</span></label>
+      <textarea class="mfi" id="pp-extra" rows="3" placeholder="ro.product.locale=en-US&#10;ro.build.type=user" style="resize:vertical"></textarea>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="bsm" onclick="closeModal('profileModal')">Cancel</button>
+    <button class="bblock" style="width:auto;padding:7px 24px;margin:0" onclick="saveProfile()">Save Profile</button>
+  </div>
+</div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const API='/api';
+let devices=[],apks=[],profiles=[];
+let activeId=null;
+const SCRCPY=window.location.protocol+'//'+window.location.hostname+':8080';
+
+// ── Utils ──────────────────────────────────────────────────
+async function req(m,p,b){
+  const o={method:m,headers:{'Content-Type':'application/json'}};
+  if(b!==undefined)o.body=JSON.stringify(b);
+  const r=await fetch(API+p,o);
+  if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));throw new Error(e.detail||r.statusText)}
+  return r.status===204?null:r.json();
+}
+function toast(msg,t='info'){
+  const el=document.createElement('div');
+  el.className=`toast ${t==='ok'?'tok':t==='err'?'terr':'tinfo'}`;
+  el.textContent=msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(),3000);
+}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function sc(s){return{running:'s-running',starting:'s-starting',stopped:'s-stopped',error:'s-error'}[s]||'s-stopped'}
+
+// ── Stats ──────────────────────────────────────────────────
+async function loadStats(){
+  try{
+    const s=await req('GET','/stats');
+    document.getElementById('s-total').textContent=s.total;
+    document.getElementById('s-run').textContent=s.running;
+    document.getElementById('s-stop').textContent=s.stopped;
+    document.getElementById('healthLabel').textContent=`CPU ${s.host_cpu.toFixed(0)}%  RAM ${s.host_ram.toFixed(0)}%`;
+  }catch{document.getElementById('healthLabel').textContent='API offline'}
+}
+
+// ── Devices ────────────────────────────────────────────────
+async function loadDevices(){
+  try{devices=await req('GET','/devices/');renderDevices();}catch(e){console.error(e)}
+}
+function renderDevices(){
+  const el=document.getElementById('deviceList');
+  document.getElementById('devCount').textContent=`${devices.length} device${devices.length!==1?'s':''}`;
+  if(!devices.length){el.innerHTML='<div style="padding:20px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:11px">No devices.<br>Use the + New tab.</div>';return}
+  el.innerHTML=devices.map(d=>`
+    <div class="device-row ${activeId===d.id?'active':''}" id="row-${d.id}" onclick="toggleDevice('${d.id}')">
+      <div class="di ${sc(d.status)}"></div>
+      <div class="device-info">
+        <div class="device-name">${esc(d.name)}${d.proxy_enabled?'<span class="badge badge-proxy">PROXY</span>':''}${d.profile_id?'<span class="badge badge-profile">PROFILE</span>':''}</div>
+        <div class="device-meta">${d.width}×${d.height}·${d.ram_mb}MB·${d.status}${d.adb_port?'·:'+d.adb_port:''}</div>
+      </div>
+      <div class="device-acts" onclick="event.stopPropagation()">
+        ${d.status==='stopped'||d.status==='error'?`<button class="bic g" title="Start" onclick="startDevice('${d.id}')">▶</button>`:''}
+        ${d.status==='running'?`<button class="bic" title="Stop" onclick="stopDevice('${d.id}')">⏹</button>`:''}
+        <button class="bic r" title="Delete" onclick="deleteDevice('${d.id}','${esc(d.name)}')">✕</button>
+      </div>
+    </div>`).join('');
+  if(activeId){
+    const ad=devices.find(d=>d.id===activeId);
+    if(ad) document.getElementById('df-pbadge').style.display=ad.proxy_enabled?'':'none';
+  }
+}
+async function toggleDevice(id){
+  const d=devices.find(d=>d.id===id);
+  if(!d)return;
+  if(activeId===id){closeScreen();return}
+  if(d.status!=='running'){toast('Start device first','err');return}
+  openScreen(d);
+}
+function openScreen(d){
+  activeId=d.id;
+  document.getElementById('screenPlaceholder').style.display='none';
+  document.getElementById('deviceFrame').classList.add('visible');
+  document.getElementById('df-name').textContent=d.name;
+  document.getElementById('df-dot').className=`di ${sc(d.status)}`;
+  document.getElementById('df-pbadge').style.display=d.proxy_enabled?'':'none';
+  loadScrcpy(d);loadProxyConfig(d.id);updateInstallSel();switchDfTab('screen');renderDevices();
+}
+function closeScreen(){activeId=null;document.getElementById('screenPlaceholder').style.display='';document.getElementById('deviceFrame').classList.remove('visible');document.getElementById('screenIframe').src='about:blank';renderDevices()}
+function loadScrcpy(d){
+  const loading=document.getElementById('screenLoading'),iframe=document.getElementById('screenIframe');
+  loading.style.display='flex';iframe.style.opacity='0';
+  const serial=d.adb_serial||`localhost:${d.adb_port}`;
+  iframe.src=`${SCRCPY}/#!action=stream&udid=${encodeURIComponent(serial)}&player=broadway`;
+}
+function onIframeLoad(){const i=document.getElementById('screenIframe');if(i.src==='about:blank')return;document.getElementById('screenLoading').style.display='none';i.style.opacity='1'}
+async function startDevice(id){try{await req('POST',`/devices/${id}/start`);toast('Starting…','info');setTimeout(loadDevices,1500)}catch(e){toast(e.message,'err')}}
+async function stopDevice(id){if(activeId===id)closeScreen();try{await req('POST',`/devices/${id}/stop`);toast('Stopping…','info');setTimeout(loadDevices,1500)}catch(e){toast(e.message,'err')}}
+async function stopCurrentDevice(){if(activeId)await stopDevice(activeId)}
+async function deleteDevice(id,name){
+  if(!confirm(`Delete "${name}"? This removes the container but keeps data volume.`))return;
+  if(activeId===id)closeScreen();
+  try{await req('DELETE',`/devices/${id}`);toast('Deleted','ok');loadDevices()}catch(e){toast(e.message,'err')}
+}
+function switchDfTab(t){
+  ['screen','proxy'].forEach(n=>{
+    document.getElementById('btn-tab-'+n).className=`bsm${n===t?' at':''}`;
+    document.getElementById('pane-'+n).classList.toggle('hidden',n!==t);
+    if(n==='screen')document.getElementById('pane-screen').style.display=n===t?'':'none';
+  });
+}
+
+// ── Create Device Modal ────────────────────────────────────
+let selectedProfileId=null;
+function openCreateModal(){
+  selectedProfileId=null;
+  loadProfileGrid();
+  document.getElementById('createModal').classList.remove('hidden');
+  switchMTab('basic');
+}
+function switchMTab(n){
+  document.querySelectorAll('.mtab').forEach((t,i)=>t.classList.toggle('active',['basic','profile','identity','cproxy'][i]===n));
+  document.querySelectorAll('.msection').forEach(s=>s.classList.remove('active'));
+  document.getElementById('ms-'+n).classList.add('active');
+}
+async function loadProfileGrid(){
+  try{
+    profiles=await req('GET','/profiles/');
+    const grid=document.getElementById('profileGrid');
+    if(!profiles.length){grid.innerHTML='<div style="color:var(--text3);font-family:var(--mono);font-size:11px">No profiles yet. Add one first.</div>';return}
+    grid.innerHTML='<div class="profile-card" id="pc-none" onclick="selectProfile(null)" style="'+(selectedProfileId===null?'border-color:var(--accent);background:rgba(0,212,255,.08)':'')+'"><div class="pc-brand">—</div><div class="pc-model">No Profile</div><div class="pc-detail">default Redroid</div></div>'+
+      profiles.map(p=>`<div class="profile-card" id="pc-${p.id}" onclick="selectProfile('${p.id}')"><div class="pc-brand">${esc(p.manufacturer)}${p.is_builtin?'<span style="color:var(--text3);font-size:9px;margin-left:4px">PRESET</span>':''}</div><div class="pc-model">${esc(p.model)}</div><div class="pc-detail">Android ${p.release} · SDK ${p.sdk}</div></div>`).join('');
+  }catch(e){document.getElementById('profileGrid').innerHTML=`<div style="color:var(--red);font-family:var(--mono);font-size:11px">${e.message}</div>`}
+}
+function selectProfile(id){
+  selectedProfileId=id;
+  document.querySelectorAll('.profile-card').forEach(c=>c.classList.remove('selected'));
+  const el=document.getElementById(id?`pc-${id}`:'pc-none');
+  if(el)el.classList.add('selected');
+}
+async function genImei(){
+  try{const r=await req('GET','/profiles/random-imei');document.getElementById('c-imei').value=r.imei}
+  catch(e){toast(e.message,'err')}
+}
+function selCPType(el,v){document.querySelectorAll('#ms-cproxy .ptbtn').forEach(b=>b.classList.remove('selected'));el.classList.add('selected');document.getElementById('cp-type').value=v}
+async function createDevice(){
+  const name=document.getElementById('c-name').value.trim();
+  if(!name){toast('Device name required','err');return}
+  const res=document.getElementById('c-res').value.split('x');
+  const proxyEnabled=document.getElementById('cp-enabled').checked;
+  const body={
+    name,profile_id:selectedProfileId||null,
+    width:+res[0],height:+res[1],dpi:+res[2],
+    fps:+document.getElementById('c-fps').value,
+    ram_mb:+document.getElementById('c-ram').value,
+    cpu_cores:+document.getElementById('c-cpu').value,
+    android_id:document.getElementById('c-aid').value.trim()||null,
+    imei:document.getElementById('c-imei').value.trim()||null,
+    mac_address:document.getElementById('c-mac').value.trim()||null,
+    locale:document.getElementById('c-locale').value||'en_US',
+    timezone:document.getElementById('c-tz').value||'UTC',
+    proxy_enabled:proxyEnabled,
+    proxy_type:proxyEnabled?document.getElementById('cp-type').value:null,
+    proxy_host:proxyEnabled?document.getElementById('cp-host').value.trim()||null:null,
+    proxy_port:proxyEnabled?+document.getElementById('cp-port').value||null:null,
+    proxy_user:proxyEnabled?document.getElementById('cp-user').value.trim()||null:null,
+    proxy_pass:proxyEnabled?document.getElementById('cp-pass').value||null:null,
+  };
+  try{
+    const d=await req('POST','/devices/',body);
+    toast(`Device "${name}" created`,'ok');
+    closeModal('createModal');
+    await loadDevices();
+    if(document.getElementById('c-autostart').checked)await startDevice(d.id);
+    switchTab('devices');
+  }catch(e){toast(e.message,'err')}
+}
+
+// ── Add Profile Modal ──────────────────────────────────────
+function openAddProfileModal(){document.getElementById('profileModal').classList.remove('hidden')}
+async function saveProfile(){
+  const name=document.getElementById('pp-name').value.trim();
+  if(!name){toast('Profile name required','err');return}
+  const body={
+    name,manufacturer:document.getElementById('pp-mfr').value.trim(),
+    brand:document.getElementById('pp-brand').value.trim(),
+    model:document.getElementById('pp-model').value.trim(),
+    device:document.getElementById('pp-device').value.trim()||'generic',
+    product:document.getElementById('pp-product').value.trim()||'generic',
+    hardware:document.getElementById('pp-hw').value.trim()||null,
+    release:document.getElementById('pp-release').value||'12',
+    sdk:document.getElementById('pp-sdk').value||'31',
+    build_id:document.getElementById('pp-bid').value.trim()||null,
+    fingerprint:document.getElementById('pp-fp').value.trim()||null,
+    extra_props:document.getElementById('pp-extra').value.trim()||null,
+  };
+  try{
+    await req('POST','/profiles/',body);
+    toast('Profile saved','ok');
+    closeModal('profileModal');
+    loadProfileGrid();
+  }catch(e){toast(e.message,'err')}
+}
+
+// ── Proxy (device frame) ───────────────────────────────────
+function onProxyToggle(){const on=document.getElementById('p-enabled').checked;document.getElementById('p-toggle-sub').textContent=on?'Enabled — routes all traffic':'Disabled';document.getElementById('p-fields').style.opacity=on?'1':'0.4'}
+function selPType(el,v){document.querySelectorAll('#pane-proxy .ptbtn').forEach(b=>b.classList.remove('selected'));el.classList.add('selected');document.getElementById('p-type').value=v}
+async function loadProxyConfig(id){
+  try{
+    const c=await req('GET',`/devices/${id}/proxy`);
+    document.getElementById('p-enabled').checked=c.enabled;
+    document.querySelectorAll('#pane-proxy .ptbtn').forEach(b=>{b.classList.toggle('selected',b.textContent.toLowerCase()===(c.proxy_type||'socks5'))});
+    document.getElementById('p-type').value=c.proxy_type||'socks5';
+    document.getElementById('p-host').value=c.host||'';
+    document.getElementById('p-port').value=c.port||'';
+    document.getElementById('p-user').value=c.username||'';
+    document.getElementById('p-pass').value='';
+    onProxyToggle();document.getElementById('pstatus').style.display='none';
+  }catch(e){console.error('loadProxy',e)}
+}
+async function saveProxy(){
+  if(!activeId)return;
+  const en=document.getElementById('p-enabled').checked;
+  const body={enabled:en,proxy_type:document.getElementById('p-type').value,
+    host:document.getElementById('p-host').value.trim()||null,
+    port:+document.getElementById('p-port').value||null,
+    username:document.getElementById('p-user').value.trim()||null,
+    password:document.getElementById('p-pass').value||null};
+  try{const r=await req('POST',`/devices/${activeId}/proxy`,body);showPS(r.applying?'✅ Saved. Applying sing-box sidecar…':'✅ Saved. Applies on next start.','pok');toast(en?'Proxy enabled':'Proxy disabled','ok');await loadDevices();document.getElementById('df-pbadge').style.display=en?'':'none'}
+  catch(e){showPS('❌ '+e.message,'pfail');toast(e.message,'err')}
+}
+async function testProxy(){
+  if(!activeId)return;showPS('Testing…','pinfo');
+  try{const r=await req('POST',`/devices/${activeId}/proxy/test`);showPS(r.success?`✅ OK — ${r.latency_ms}ms (HTTP ${r.http_code})`:`❌ Failed — ${r.error||'no response'}`,r.success?'pok':'pfail')}
+  catch(e){showPS('❌ '+e.message,'pfail')}
+}
+function showPS(msg,cls){const el=document.getElementById('pstatus');el.className='pstatus '+cls;el.textContent=msg;el.style.display=''}
+
+// ── ADB ────────────────────────────────────────────────────
+async function runADB(){
+  if(!activeId){toast('No device','err');return}
+  const inp=document.getElementById('cinput'),cmd=inp.value.trim();
+  if(!cmd)return;inp.value='';
+  const out=document.getElementById('consoleOut');out.classList.add('visible');
+  addLog('$ '+cmd,'#5a7a99');
+  try{const r=await req('POST',`/devices/${activeId}/adb`,{command:cmd});if(r.stdout)addLog(r.stdout.trim(),'var(--green)');if(r.stderr)addLog(r.stderr.trim(),'var(--red)')}
+  catch(e){addLog('Error: '+e.message,'var(--red)')}
+}
+function addLog(t,c){const out=document.getElementById('consoleOut'),l=document.createElement('div');l.style.color=c;l.textContent=t;out.appendChild(l);out.scrollTop=out.scrollHeight}
+function clearCon(){const o=document.getElementById('consoleOut');o.innerHTML='';o.classList.remove('visible')}
+async function sendKey(kc){if(!activeId)return;req('POST',`/devices/${activeId}/adb`,{command:`input keyevent ${kc}`}).catch(()=>{})}
+
+// ── APK ────────────────────────────────────────────────────
+async function loadAPKs(){
+  try{apks=await req('GET','/apk/');document.getElementById('apkCount').textContent=`${apks.length} APK${apks.length!==1?'s':''}`;renderAPKs();updateInstallSel()}catch(e){console.error(e)}
+}
+function renderAPKs(){
+  const el=document.getElementById('apkList');
+  if(!apks.length){el.innerHTML='<div style="padding:14px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:11px">No APKs yet</div>';return}
+  el.innerHTML=apks.map(a=>`<div class="apk-row"><div style="font-size:16px;flex-shrink:0">📦</div><div class="apk-info"><div class="apk-name">${esc(a.app_name||a.package_name)}</div><div class="apk-meta">${esc(a.package_name)} · v${esc(a.version)} · ${(a.size_bytes/1024/1024).toFixed(1)}MB</div></div><button class="bic r" onclick="deleteAPK('${a.id}')">✕</button></div>`).join('');
+}
+function updateInstallSel(){const s=document.getElementById('installSel'),c=s.value;s.innerHTML='<option value="">— select APK —</option>'+apks.map(a=>`<option value="${a.id}">${esc(a.app_name||a.package_name)} v${esc(a.version)}</option>`).join('');s.value=c}
+async function uploadAPK(f){
+  if(!f)return;toast('Uploading…','info');
+  const fd=new FormData();fd.append('file',f);
+  try{const r=await fetch(API+'/apk/upload',{method:'POST',body:fd});if(!r.ok){const e=await r.json();throw new Error(e.detail)}toast('APK uploaded','ok');await loadAPKs()}
+  catch(e){toast('Upload failed: '+e.message,'err')}
+  document.getElementById('apkInput').value='';
+}
+async function deleteAPK(id){if(!confirm('Delete APK?'))return;try{await req('DELETE',`/apk/${id}`);toast('Deleted','ok');await loadAPKs()}catch(e){toast(e.message,'err')}}
+async function installOnCurrent(){
+  if(!activeId){toast('No device','err');return}
+  const apk_id=document.getElementById('installSel').value;
+  if(!apk_id){toast('Select APK','err');return}
+  try{await req('POST',`/devices/${activeId}/install`,{apk_id});toast('Installing…','ok')}catch(e){toast(e.message,'err')}
+}
+const uz=document.getElementById('uploadZone');
+uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag')});
+uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));
+uz.addEventListener('drop',e=>{e.preventDefault();uz.classList.remove('drag');if(e.dataTransfer.files[0])uploadAPK(e.dataTransfer.files[0])});
+
+// ── Tabs / Modals ──────────────────────────────────────────
+function switchTab(n){
+  const names=['devices','apk','new'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',names[i]===n));
+  document.querySelectorAll('.tab-content').forEach(tc=>tc.classList.remove('active'));
+  document.getElementById('tc-'+n).classList.add('active');
+  if(n==='apk')loadAPKs();
+}
+function closeModal(id){document.getElementById(id).classList.add('hidden')}
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.add('hidden')}));
+
+// ── Init ───────────────────────────────────────────────────
+loadDevices();loadAPKs();loadStats();
+setInterval(loadDevices,6000);setInterval(loadStats,12000);
+</script>
+</body>
+</html>
